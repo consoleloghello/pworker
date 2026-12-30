@@ -1,3 +1,4 @@
+import { handleAdmin } from './admin';
 import { ConfigError, getConfig } from './config';
 import type { Env } from './env';
 import { applyCors, jsonError, ProxyError } from './errors';
@@ -10,6 +11,8 @@ import {
   handleProxy,
 } from './handlers';
 import { matchRoute } from './routes';
+import { createStorage } from './storage';
+import { isServiceEnabled } from './switch';
 
 interface LogExtra {
   kind: string;
@@ -32,11 +35,30 @@ async function route(request: Request, env: Env, url: URL): Promise<RouteResult>
 
   const pathname = url.pathname;
   const config = getConfig(env);
+  const storage = createStorage(env);
+
+  // 管理后台：一键开关（不受开关状态影响，关闭时也能用它重新开启）
+  if (pathname === '/admin') {
+    const response = await handleAdmin(request, url, config, storage);
+    return { response, extra: { kind: 'admin' } };
+  }
+
+  // 健康检查始终可用，并在响应里报告服务开关状态
+  if (pathname === '/health') {
+    const enabled = await isServiceEnabled(storage, config);
+    return { response: handleHealth(enabled), extra: { kind: 'health' } };
+  }
+
+  // 一键开关：关闭时除 /health、/admin 外全部直接返回 503（先于鉴权）
+  if (!(await isServiceEnabled(storage, config))) {
+    throw new ProxyError(
+      503,
+      'service_disabled',
+      '服务当前已关闭：请管理员打开 /admin 页面一键开启',
+    );
+  }
 
   // 公开端点
-  if (pathname === '/health') {
-    return { response: handleHealth(), extra: { kind: 'health' } };
-  }
   if (pathname === '/echo') {
     return { response: await handleEcho(request), extra: { kind: 'echo' } };
   }

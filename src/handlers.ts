@@ -18,9 +18,9 @@ export function handlePreflight(request: Request): Response {
   return new Response(null, { status: 204, headers });
 }
 
-/** 健康检查（公开） */
-export function handleHealth(): Response {
-  return jsonOk({ name: 'pworker', version: VERSION, ts: new Date().toISOString() });
+/** 健康检查（公开）：始终 200，并在 enabled 字段里报告服务开关当前状态 */
+export function handleHealth(enabled: boolean): Response {
+  return jsonOk({ name: 'pworker', version: VERSION, ts: new Date().toISOString(), enabled });
 }
 
 /** 调试端点（公开）：把收到的请求原样回显 */

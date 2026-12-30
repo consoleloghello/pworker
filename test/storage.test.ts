@@ -38,4 +38,13 @@ describe('createStorage', () => {
     expect(createStorage({ STORAGE: fakeKv })).toBeInstanceOf(KvStorage);
     expect(createStorage({})).toBeInstanceOf(MemoryStorage);
   });
+
+  it('没有 KV 绑定时返回同一个内存兜底实例（同一 isolate 内状态共享）', async () => {
+    const a = createStorage({});
+    const b = createStorage({});
+    expect(a).toBe(b);
+    await a.put('fallback-key', 'v');
+    expect(await b.get('fallback-key')).toBe('v');
+    await a.delete('fallback-key');
+  });
 });

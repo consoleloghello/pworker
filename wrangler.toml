@@ -24,10 +24,12 @@ TIMEOUT_MS = "30000"
 # 例：DELETE_HEADERS = "Cookie,Referer"
 DELETE_HEADERS = ""
 
-# 预留的 KV 存储绑定（当前任何路由都未使用它，见 src/storage/）。
-# 默认先注释掉，这样 GitHub Actions 首次部署可以直接成功（createStorage 会自动退回内存实现）。
-# 想启用时先创建命名空间，再把下面三行的注释去掉并填入真实 id：
-#   bunx wrangler kv namespace create STORAGE
-# [[kv_namespaces]]
-# binding = "STORAGE"
-# id = "TODO_KV_NAMESPACE_ID"
+# 服务默认是否开启（缺省 true）。这里设为 false：部署后默认关闭，
+# 需要时由管理员打开 /admin?token=<ADMIN_TOKEN> 页面点一下按钮开启（状态存在下面的 KV 里）。
+DEFAULT_ENABLED = "false"
+
+# KV 存储绑定：保存一键开关状态（key: service:enabled），由 /admin 页面读写。
+# 命名空间已通过 `bunx wrangler kv namespace create STORAGE` 创建。
+[[kv_namespaces]]
+binding = "STORAGE"
+id = "010d3251139244a28502e697d369d9ae"

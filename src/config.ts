@@ -22,11 +22,14 @@ export interface RouteConfig {
 export interface ProxyConfig {
   token: string | null;
   upstreamKey: string | null;
+  adminToken: string | null;
   allowHosts: string[];
   allowAllHosts: boolean;
   routes: RouteConfig[];
   timeoutMs: number;
   deleteHeaders: string[];
+  /** 开关状态未写入 KV 时的默认值（生产配置 false：默认关闭，需要时手动开） */
+  defaultEnabled: boolean;
 }
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -168,16 +171,29 @@ export function parseTimeout(input: string | undefined): number {
   return Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, Math.floor(n)));
 }
 
+/**
+ * 解析 DEFAULT_ENABLED：缺省或空串按 true（保持旧行为，本地调试/旧环境不配也是开的）。
+ * 生产 wrangler.toml 显式配置 DEFAULT_ENABLED = "false"（默认关闭）。
+ */
+export function parseDefaultEnabled(input: string | undefined): boolean {
+  const text = (input ?? '').trim().toLowerCase();
+  if (text === '' || text === 'true' || text === '1' || text === 'on' || text === 'yes') return true;
+  if (text === 'false' || text === '0' || text === 'off' || text === 'no') return false;
+  throw new ConfigError(`DEFAULT_ENABLED 必须是 true / false（或 1/0、on/off），收到：${input}`);
+}
+
 export function parseConfig(env: Env): ProxyConfig {
   const { allowHosts, allowAllHosts } = parseAllowHosts(env.ALLOW_HOSTS ?? '');
   return {
     token: normalizeSecret(env.TOKEN),
     upstreamKey: normalizeSecret(env.UPSTREAM_KEY),
+    adminToken: normalizeSecret(env.ADMIN_TOKEN),
     allowHosts,
     allowAllHosts,
     routes: parseRoutes(env.ROUTES ?? ''),
     timeoutMs: parseTimeout(env.TIMEOUT_MS),
     deleteHeaders: splitCsv(env.DELETE_HEADERS ?? '').map((h) => h.toLowerCase()),
+    defaultEnabled: parseDefaultEnabled(env.DEFAULT_ENABLED),
   };
 }
 

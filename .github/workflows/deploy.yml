@@ -61,13 +61,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      # 可选：如果你在 GitHub 仓库 Secrets 里配置了 TOKEN / UPSTREAM_KEY，
+      # 可选：如果你在 GitHub 仓库 Secrets 里配置了 TOKEN / ADMIN_TOKEN / UPSTREAM_KEY，
       # 每次部署会自动同步到 Worker；没配则跳过（不会覆盖 Worker 上已有的同名 secret）。
       - name: Sync Worker secrets (optional)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TOKEN: ${{ secrets.TOKEN }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           UPSTREAM_KEY: ${{ secrets.UPSTREAM_KEY }}
         run: |
           set -euo pipefail
@@ -76,6 +77,12 @@ jobs:
             echo "✓ TOKEN 已从 GitHub Secrets 同步到 Worker"
           else
             echo "· 未配置 GitHub secret TOKEN，跳过（Worker 已有配置不受影响）"
+          fi
+          if [ -n "${ADMIN_TOKEN:-}" ]; then
+            printf '%s' "$ADMIN_TOKEN" | bunx wrangler secret put ADMIN_TOKEN
+            echo "✓ ADMIN_TOKEN 已从 GitHub Secrets 同步到 Worker"
+          else
+            echo "· 未配置 GitHub secret ADMIN_TOKEN，跳过（/admin 开关页将返回 500 admin_token_not_configured）"
           fi
           if [ -n "${UPSTREAM_KEY:-}" ]; then
             printf '%s' "$UPSTREAM_KEY" | bunx wrangler secret put UPSTREAM_KEY
@@ -90,5 +97,6 @@ jobs:
             echo "### 部署完成 :rocket:"
             echo ""
             echo "- 健康检查: https://yisike.cc.cd/health"
+            echo "- 一键开关: https://yisike.cc.cd/admin?token=<ADMIN_TOKEN>（默认关闭，打开页面点按钮开启）"
             echo "- 运行日志: \`bunx wrangler tail\`"
           } >> "$GITHUB_STEP_SUMMARY"

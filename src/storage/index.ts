@@ -1,9 +1,9 @@
 /**
- * 存储抽象层（当前任何路由都还没有使用它，作为未来扩展的预留）。
+ * 存储抽象层（当前用于服务的一键开关：key = service:enabled）。
  *
- * 以后需要用持久化存储时，在路由里 `const storage = createStorage(env)` 即可：
- *   - 有 KV 绑定 STORAGE 时用 KV 实现
- *   - 没有绑定时退回内存实现（仅单次 isolate 生命周期内有效）
+ * 在路由里 `const storage = createStorage(env)` 即可：
+ *   - 有 KV 绑定 STORAGE 时用 KV 实现（生产环境，多 isolate 共享、持久化）
+ *   - 没有绑定时退回内存实现（同一 isolate 内共享，仅作本地调试/单测兜底）
  *
  * 换成 D1 / Durable Objects 也只需要再实现一个 Storage。
  */
@@ -37,7 +37,10 @@ export class MemoryStorage implements Storage {
   }
 }
 
-/** 按环境选择存储实现：有 KV 绑定用 KV，没有则退回内存 */
+/** 没有 KV 绑定时的兜底实例：同一 isolate 内共享，这样开关状态在本地调试/单测里也能保持 */
+const memoryFallback = new MemoryStorage();
+
+/** 按环境选择存储实现：有 KV 绑定用 KV，没有则退回模块级内存单例 */
 export function createStorage(env: Env): Storage {
-  return env.STORAGE ? new KvStorage(env.STORAGE) : new MemoryStorage();
+  return env.STORAGE ? new KvStorage(env.STORAGE) : memoryFallback;
 }

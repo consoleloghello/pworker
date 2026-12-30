@@ -34,14 +34,23 @@ generate_token() {
 
 if [ ! -f .dev.vars ]; then
   TOKEN="$(generate_token)"
-  printf 'TOKEN=%s\nUPSTREAM_KEY=\n' "${TOKEN}" > .dev.vars
+  ADMIN_TOKEN="$(generate_token)"
+  printf 'TOKEN=%s\nADMIN_TOKEN=%s\nUPSTREAM_KEY=\n' "${TOKEN}" "${ADMIN_TOKEN}" > .dev.vars
   CREATED_DEV_VARS=1
-  echo "→ 未找到 .dev.vars，已临时生成随机 TOKEN（脚本结束后会自动删除）"
+  echo "→ 未找到 .dev.vars，已临时生成随机 TOKEN / ADMIN_TOKEN（脚本结束后会自动删除）"
 fi
 
-TOKEN="$(grep -E '^TOKEN=' .dev.vars | head -1 | cut -d= -f2-)"
+read_dev_var() {
+  grep -E "^$1=" .dev.vars | head -1 | cut -d= -f2-
+}
+TOKEN="$(read_dev_var TOKEN)"
+ADMIN_TOKEN="$(read_dev_var ADMIN_TOKEN)"
 if [ -z "${TOKEN}" ]; then
   echo "✗ .dev.vars 里 TOKEN 为空，请先填入一个随机串（例如 openssl rand -hex 24）"
+  exit 1
+fi
+if [ -z "${ADMIN_TOKEN}" ]; then
+  echo "✗ .dev.vars 里 ADMIN_TOKEN 为空，请加一行 ADMIN_TOKEN=<随机串>（例如 openssl rand -hex 24）"
   exit 1
 fi
 
@@ -110,7 +119,24 @@ check_header() {
 }
 
 AUTH=(-H "X-Token: ${TOKEN}")
+ADMIN_AUTH=(-H "X-Admin-Token: ${ADMIN_TOKEN}")
 ENCODED_GH="https%3A%2F%2Fapi.github.com%2Fuser"
+
+echo ""
+echo "── 一键开关（默认关闭 → 用管理员口令开启） ──"
+# 先强制写成关闭，避免上次本地残留的状态影响断言
+check "POST /admin state=off（管理员强制关闭）" 200 '"enabled":false' -- \
+  "${ADMIN_AUTH[@]}" -X POST -d 'state=off' "${BASE}/admin"
+check "/health 报告 enabled:false" 200 '"enabled":false' -- "${BASE}/health"
+check "关闭时 /proxy → 503 service_disabled（先于鉴权）" 503 '"error":"service_disabled"' -- \
+  "${BASE}/proxy?url=${ENCODED_GH}"
+check "关闭时 /echo → 503 service_disabled" 503 '"error":"service_disabled"' -- "${BASE}/echo"
+check "/admin 无口令 → 401" 401 '"error":"unauthorized"' -- "${BASE}/admin"
+check "/admin 浏览器打开是开关网页" 200 'pworker 服务开关' -- \
+  -H 'Accept: text/html' "${BASE}/admin?token=${ADMIN_TOKEN}"
+check "POST /admin state=on（管理员开启）" 200 '"enabled":true' -- \
+  "${ADMIN_AUTH[@]}" -X POST -d 'state=on' "${BASE}/admin"
+check "/health 报告 enabled:true" 200 '"enabled":true' -- "${BASE}/health"
 
 echo ""
 echo "── 公开端点与预检 ──"
@@ -153,6 +179,14 @@ elif grep -qF '"error":"' "${BODY}"; then
 else
   printf '  · %-46s [%s] 离线/上游不可达，跳过\n' "/proxy → https://api.github.com/zen" "${online_proxy}"
 fi
+
+echo ""
+echo "── 再次关闭服务 ──"
+check "POST /admin state=off" 200 '"enabled":false' -- \
+  "${ADMIN_AUTH[@]}" -X POST -d 'state=off' "${BASE}/admin"
+check "关闭后 /proxy → 503 service_disabled" 503 '"error":"service_disabled"' -- \
+  "${AUTH[@]}" "${BASE}/proxy?url=${ENCODED_GH}"
+check "/health 报告 enabled:false" 200 '"enabled":false' -- "${BASE}/health"
 
 echo ""
 echo "════════════════════════════════════════════════════"

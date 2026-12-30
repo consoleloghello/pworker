@@ -5,6 +5,7 @@ import {
   getConfig,
   parseAllowHosts,
   parseConfig,
+  parseDefaultEnabled,
   parseRoutes,
   parseTimeout,
 } from '../src/config';
@@ -96,22 +97,50 @@ describe('parseTimeout', () => {
   });
 });
 
+describe('parseDefaultEnabled', () => {
+  it('缺省/空串与真值写法都解析为 true', () => {
+    for (const v of [undefined, '', '  ', 'true', 'TRUE', '1', 'on', 'yes']) {
+      expect(parseDefaultEnabled(v as string | undefined)).toBe(true);
+    }
+  });
+
+  it('假值写法解析为 false', () => {
+    for (const v of ['false', 'FALSE', '0', 'off', 'no', ' Off ']) {
+      expect(parseDefaultEnabled(v)).toBe(false);
+    }
+  });
+
+  it('非法值抛 ConfigError', () => {
+    expect(() => parseDefaultEnabled('maybe')).toThrow(ConfigError);
+  });
+});
+
 describe('parseConfig / getConfig', () => {
   it('解析完整的 env 并归一化 secret', () => {
     const config = parseConfig({
       TOKEN: '  tok  ',
       UPSTREAM_KEY: '',
+      ADMIN_TOKEN: '  admin-tok  ',
       ALLOW_HOSTS: 'api.github.com',
       ROUTES: '{"/oa":"https://api.openai.com"}',
       TIMEOUT_MS: '5000',
       DELETE_HEADERS: 'Cookie, Referer',
+      DEFAULT_ENABLED: 'false',
     });
     expect(config.token).toBe('tok');
     expect(config.upstreamKey).toBeNull();
+    expect(config.adminToken).toBe('admin-tok');
     expect(config.allowHosts).toEqual(['api.github.com']);
     expect(config.routes).toHaveLength(1);
     expect(config.timeoutMs).toBe(5000);
     expect(config.deleteHeaders).toEqual(['cookie', 'referer']);
+    expect(config.defaultEnabled).toBe(false);
+  });
+
+  it('ADMIN_TOKEN 缺失或空白时为 null，DEFAULT_ENABLED 缺失时为 true', () => {
+    const config = parseConfig({ TOKEN: 't' });
+    expect(config.adminToken).toBeNull();
+    expect(config.defaultEnabled).toBe(true);
   });
 
   it('同一个 env 对象返回缓存的配置，且不缓存错误', () => {

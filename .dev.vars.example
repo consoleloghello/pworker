@@ -1,5 +1,8 @@
 # 复制为 .dev.vars 后用于本地 `bun run dev` 调试（.dev.vars 已在 .gitignore 中，不会被提交）
-# TOKEN 请自己填一段足够长的随机串，例如运行： openssl rand -hex 24
+# 以下每一项都请自己填一段足够长的随机串，例如运行： openssl rand -hex 24
+# 普通用户访问口令（/proxy、固定路由、/echo 需要）
 TOKEN=
+# 管理员口令（打开 /admin?token=<ADMIN_TOKEN> 一键开关服务；和 TOKEN 分开，不要相同）
+ADMIN_TOKEN=
 # 固定上游路由注入的密钥（可选）；留空则固定路由不注入 Authorization
 UPSTREAM_KEY=
