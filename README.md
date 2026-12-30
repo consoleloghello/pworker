@@ -1,5 +1,7 @@
 # pworker
 
+> 👉 **不懂代码 / 只想会用？** 看 **[使用说明.md](./使用说明.md)**（图文步骤、报错对照表、管理员网页操作手册）。
+
 个人自用的 Cloudflare Worker HTTP 代理 / 中转服务。
 
 收到请求 → 校验 Token → 转发上游 → 把上游响应（默认流式）返回给客户端，可选地对响应体 / 响应头做改写。
@@ -25,6 +27,7 @@
 
 ```
 .
+├── 使用说明.md              # 给非技术使用者的详细使用文档（含管理员网页操作手册）
 ├── .github/workflows/deploy.yml  # GitHub Actions：push main → 检查+测试+部署 Cloudflare
 ├── wrangler.toml            # Worker 配置：域名、vars、KV 绑定
 ├── package.json
