@@ -1,0 +1,33 @@
+name = "pworker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# 自定义域名（域名需托管在同一个 Cloudflare 账号下；wrangler 会自动创建 DNS 记录与证书）
+routes = [
+  { pattern = "yisike.cc.cd", custom_domain = true },
+]
+
+[vars]
+# /proxy?url= 允许访问的上游主机白名单：精确主机名或通配符子域（*.example.com，不含根域本身）
+# 留空 = 拒绝一切 /proxy 请求；填 "*" = 放行所有 https 主机
+ALLOW_HOSTS = "api.github.com,*.openai.com"
+
+# 固定上游路由表（JSON）：路由前缀 → 上游地址。匹配到的前缀会被剥离：
+#   /oa/v1/chat  →  https://api.openai.com/v1/chat
+# 也支持对象写法：{"/oa": {"target":"https://api.openai.com","strip":true,"inject":true}}
+ROUTES = '{"/oa":"https://api.openai.com"}'
+
+# 上游超时（毫秒），可配范围 1000 ~ 300000
+TIMEOUT_MS = "30000"
+
+# 转发给上游前额外删除的请求头（逗号分隔）。X-Token 与 token 查询参数总会自动删除。
+# 例：DELETE_HEADERS = "Cookie,Referer"
+DELETE_HEADERS = ""
+
+# 预留的 KV 存储绑定（当前任何路由都未使用它，见 src/storage/）。
+# 默认先注释掉，这样 GitHub Actions 首次部署可以直接成功（createStorage 会自动退回内存实现）。
+# 想启用时先创建命名空间，再把下面三行的注释去掉并填入真实 id：
+#   bunx wrangler kv namespace create STORAGE
+# [[kv_namespaces]]
+# binding = "STORAGE"
+# id = "TODO_KV_NAMESPACE_ID"
