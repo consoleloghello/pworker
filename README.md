@@ -341,6 +341,9 @@ const value = await storage.get('key');
 **Q：一键开关怎么用？**
 默认关闭；配置 `ADMIN_TOKEN` 后浏览器打开 `https://yisike.cc.cd/admin?token=<ADMIN_TOKEN>`，页面上点一下按钮即可开启/关闭（也可 `curl -H 'X-Admin-Token: ...' -X POST -d 'state=on' https://yisike.cc.cd/admin`）。关闭时除 `/admin`、`/health`、`OPTIONS` 外全部 `503 service_disabled`。开关状态存在 KV（`service:enabled`），切换后最多约 1 分钟全球生效。
 
+**Q：忘记 `ADMIN_TOKEN` 怎么办？**
+secret 只能写不能读，查不回旧值，直接覆盖成新值即可（旧口令立即失效）：GitHub 仓库 Settings → Secrets → Actions 更新 `ADMIN_TOKEN` 后 Actions → Run workflow；或本机 `bunx wrangler secret put ADMIN_TOKEN`；或 Cloudflare 控制台 Workers & Pages → pworker → Settings → Variables and Secrets 里更新。换口令不影响服务当前开关状态，只换 `/admin` 的入口口令。
+
 **Q：`/echo` 是公开的会不会泄露信息？**
 它只回显调用者自己发过去的请求。生产环境如果不想暴露，把 `src/index.ts` 里 `/echo` 分支移到 `assertAuthorized` 之后即可。
 
